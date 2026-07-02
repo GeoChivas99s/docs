@@ -1,0 +1,195 @@
+---
+title: "Send Messages via the Zexa API"
+sidebarTitle: "Messages"
+description: "POST /messages — send a single message on any Zexa channel. Accepts channel, to, from, and body or template fields. Returns message ID and status."
+---
+
+The Messages API lets you send a single message to one recipient on any channel supported by Zexa — SMS, WhatsApp, Telegram, email, or Slack. Each successful request returns a unique message ID and an initial delivery status. Use the message ID to poll for status updates, or set up a [webhook](/api/webhooks) to receive delivery events pushed to your server in real time.
+
+## Endpoint
+
+```
+POST https://api.zexa.ao/v1/messages
+```
+
+## Request Parameters
+
+<ParamField body="channel" type="string" required>
+  The messaging channel to use. Must be one of: `sms`, `whatsapp`, `telegram`, `email`, `slack`.
+</ParamField>
+
+<ParamField body="to" type="string" required>
+  The recipient identifier. Use an E.164-formatted phone number (e.g. `+244912345678`) for `sms`, `whatsapp`, and `telegram`. Use an email address for `email`. Use a Slack channel ID or user ID for `slack`.
+</ParamField>
+
+<ParamField body="from" type="string" required>
+  Your registered Sender ID or verified email address. Sender IDs are configured in your Zexa dashboard under **Settings → Senders**.
+</ParamField>
+
+<ParamField body="body" type="string">
+  The plain-text message content. Required unless `template` is provided.
+</ParamField>
+
+<ParamField body="subject" type="string">
+  The email subject line. Applies to the `email` channel only.
+</ParamField>
+
+<ParamField body="html" type="string">
+  An HTML body for email messages. When provided alongside `body`, the `body` field serves as the plain-text fallback for email clients that do not render HTML.
+</ParamField>
+
+<ParamField body="template" type="object">
+  A WhatsApp-approved message template. Use this instead of `body` for WhatsApp messages that require a pre-approved template.
+
+  <Expandable title="template fields">
+    <ParamField body="template.name" type="string" required>
+      The exact name of the approved WhatsApp template.
+    </ParamField>
+    <ParamField body="template.language" type="string" required>
+      The language code for the template (e.g. `pt_BR`, `en_US`).
+    </ParamField>
+    <ParamField body="template.variables" type="array">
+      An ordered array of string values to substitute into the template's variable placeholders (e.g. `["Maria", "150"]`).
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="scheduled_at" type="string">
+  An ISO 8601 UTC datetime string specifying when to send the message (e.g. `2026-07-01T09:00:00Z`). Omit this field to send the message immediately.
+</ParamField>
+
+## Request Examples
+
+<CodeGroup>
+
+```bash SMS
+curl -X POST https://api.zexa.ao/v1/messages \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "channel": "sms",
+    "to": "+244912345678",
+    "from": "ZEXA",
+    "body": "Your verification code is 482910. It expires in 10 minutes."
+  }'
+```
+
+```bash Email
+curl -X POST https://api.zexa.ao/v1/messages \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "channel": "email",
+    "to": "maria@example.com",
+    "from": "noreply@myapp.ao",
+    "subject": "Your order has been confirmed",
+    "body": "Hi Maria, your order #10294 has been confirmed and is being prepared.",
+    "html": "<p>Hi Maria,</p><p>Your order <strong>#10294</strong> has been confirmed and is being prepared.</p>"
+  }'
+```
+
+```bash WhatsApp Template
+curl -X POST https://api.zexa.ao/v1/messages \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "channel": "whatsapp",
+    "to": "+244923456789",
+    "from": "+244900000001",
+    "template": {
+      "name": "order_confirmation",
+      "language": "pt_BR",
+      "variables": ["Maria", "10294", "2026-06-25"]
+    }
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.zexa.ao/v1/messages",
+    headers={
+        "Authorization": "Bearer YOUR_API_KEY",
+        "Content-Type": "application/json",
+    },
+    json={
+        "channel": "sms",
+        "to": "+244912345678",
+        "from": "ZEXA",
+        "body": "Your verification code is 482910. It expires in 10 minutes.",
+    },
+)
+
+print(response.json())
+```
+
+</CodeGroup>
+
+## Response
+
+<ResponseField name="id" type="string">
+  The unique message identifier, prefixed with `msg_` (e.g. `msg_a1b2c3d4`). Use this ID to retrieve the message status later.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  The initial delivery status of the message. See the [Delivery Statuses](#delivery-statuses) table below.
+</ResponseField>
+
+<ResponseField name="channel" type="string">
+  The channel the message was sent on.
+</ResponseField>
+
+<ResponseField name="to" type="string">
+  The recipient identifier as provided in the request.
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO 8601 UTC timestamp of when the message was created.
+</ResponseField>
+
+**Example response:**
+
+```json
+{
+  "id": "msg_a1b2c3d4",
+  "status": "queued",
+  "channel": "sms",
+  "to": "+244912345678",
+  "created_at": "2026-06-24T10:00:00Z"
+}
+```
+
+## Delivery Statuses
+
+| Status | Description |
+|---|---|
+| `queued` | Message has been accepted and is waiting to be dispatched to the carrier or channel |
+| `sent` | Message has been dispatched to the downstream carrier or channel provider |
+| `delivered` | The carrier or channel confirmed successful delivery to the recipient's device |
+| `failed` | Delivery failed after all retry attempts; check the `error` field for the reason |
+| `undeliverable` | The destination is permanently unreachable (e.g. invalid number, deactivated account) |
+
+## Get Message Status
+
+Retrieve the current status of a message by its ID:
+
+```bash
+curl https://api.zexa.ao/v1/messages/msg_a1b2c3d4 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```json
+{
+  "id": "msg_a1b2c3d4",
+  "status": "delivered",
+  "channel": "sms",
+  "to": "+244912345678",
+  "created_at": "2026-06-24T10:00:00Z",
+  "delivered_at": "2026-06-24T10:00:05Z"
+}
+```
+
+<Note>
+  For production applications, use [webhooks](/api/webhooks) to receive delivery status updates in real time rather than polling this endpoint. Polling introduces latency and counts against your rate limit.
+</Note>

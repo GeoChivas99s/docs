@@ -1,0 +1,225 @@
+---
+title: "Create and Manage Campaigns via the Zexa API"
+sidebarTitle: "Campaigns"
+description: "POST /campaigns to create a broadcast campaign, GET /campaigns/{id} to track status. Supports all channels, contact lists, and scheduling."
+---
+
+The Campaigns API lets you broadcast a message to an entire contact list in a single API call. Campaigns are ideal for promotional announcements, service notifications, and event reminders sent to hundreds or thousands of recipients simultaneously. You can send a campaign immediately or schedule it for a future date and time, and track its delivery progress through the campaign status endpoint.
+
+## Create a Campaign
+
+```
+POST https://api.zexa.ao/v1/campaigns
+```
+
+### Request Parameters
+
+<ParamField body="name" type="string" required>
+  A descriptive internal name for the campaign (e.g. `Weekend Sale - June 2026`). This name is visible only in your dashboard and API responses — recipients do not see it.
+</ParamField>
+
+<ParamField body="channel" type="string" required>
+  The messaging channel to use. Must be one of: `sms`, `whatsapp`, `telegram`, `email`, `slack`.
+</ParamField>
+
+<ParamField body="contact_list_id" type="string" required>
+  The ID of the contact list to target. All active contacts in the list will receive the campaign message. Retrieve list IDs from the [Contacts API](/api/contacts) or your dashboard.
+</ParamField>
+
+<ParamField body="sender_id" type="string" required>
+  Your registered Sender ID (for SMS, WhatsApp, Telegram) or verified email address (for email) to use as the message origin.
+</ParamField>
+
+<ParamField body="body" type="string">
+  The plain-text message body. Required unless `template` is provided.
+</ParamField>
+
+<ParamField body="template" type="object">
+  A WhatsApp-approved message template. Use instead of `body` when sending WhatsApp campaigns that require a pre-approved template.
+
+  <Expandable title="template fields">
+    <ParamField body="template.name" type="string" required>
+      The exact name of the approved WhatsApp template.
+    </ParamField>
+    <ParamField body="template.language" type="string" required>
+      The language code for the template (e.g. `pt_BR`, `en_US`).
+    </ParamField>
+    <ParamField body="template.variables" type="array">
+      An ordered array of string values to substitute into the template's variable placeholders.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="scheduled_at" type="string">
+  An ISO 8601 UTC datetime string specifying when to start sending the campaign (e.g. `2026-07-01T08:00:00Z`). Set to `null` or omit entirely to begin sending immediately after the campaign is created.
+</ParamField>
+
+### Request Example
+
+<CodeGroup>
+
+```bash curl
+curl -X POST https://api.zexa.ao/v1/campaigns \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Weekend Sale",
+    "channel": "sms",
+    "contact_list_id": "lst_abc123",
+    "sender_id": "MYBRAND",
+    "body": "Get 20% off this weekend only. Shop now at myapp.ao. Reply STOP to opt out.",
+    "scheduled_at": null
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.zexa.ao/v1/campaigns",
+    headers={
+        "Authorization": "Bearer YOUR_API_KEY",
+        "Content-Type": "application/json",
+    },
+    json={
+        "name": "Weekend Sale",
+        "channel": "sms",
+        "contact_list_id": "lst_abc123",
+        "sender_id": "MYBRAND",
+        "body": "Get 20% off this weekend only. Shop now at myapp.ao. Reply STOP to opt out.",
+        "scheduled_at": None,
+    },
+)
+
+print(response.json())
+```
+
+</CodeGroup>
+
+**Example response (`201 Created`):**
+
+```json
+{
+  "id": "cmp_xyz789",
+  "status": "processing",
+  "name": "Weekend Sale",
+  "channel": "sms",
+  "total_recipients": 850,
+  "created_at": "2026-06-24T10:00:00Z"
+}
+```
+
+---
+
+## Get Campaign Status
+
+Retrieve the current status and delivery statistics for a specific campaign:
+
+```
+GET https://api.zexa.ao/v1/campaigns/{id}
+```
+
+### Response Fields
+
+<ResponseField name="id" type="string">
+  The unique campaign identifier, prefixed with `cmp_`.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  The campaign name as provided when created.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  The current campaign status. See the [Campaign Statuses](#campaign-statuses) table below.
+</ResponseField>
+
+<ResponseField name="channel" type="string">
+  The messaging channel used for this campaign.
+</ResponseField>
+
+<ResponseField name="total_recipients" type="integer">
+  The total number of contacts targeted by this campaign.
+</ResponseField>
+
+<ResponseField name="delivered" type="integer">
+  The number of messages confirmed as delivered so far.
+</ResponseField>
+
+<ResponseField name="failed" type="integer">
+  The number of messages that failed or were undeliverable.
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO 8601 UTC timestamp of when the campaign was created.
+</ResponseField>
+
+<ResponseField name="sent_at" type="string">
+  ISO 8601 UTC timestamp of when sending began. Null if the campaign has not started yet.
+</ResponseField>
+
+**Example response:**
+
+```json
+{
+  "id": "cmp_xyz789",
+  "name": "Weekend Sale",
+  "status": "sent",
+  "channel": "sms",
+  "total_recipients": 850,
+  "delivered": 812,
+  "failed": 38,
+  "created_at": "2026-06-24T10:00:00Z",
+  "sent_at": "2026-06-24T10:00:12Z"
+}
+```
+
+## Campaign Statuses
+
+| Status | Description |
+|---|---|
+| `draft` | Campaign has been created but sending has not started |
+| `scheduled` | Campaign is queued and will begin sending at the specified `scheduled_at` time |
+| `processing` | Messages are actively being dispatched to recipients |
+| `sent` | All messages have been dispatched; delivery confirmations may still be arriving |
+| `failed` | The campaign could not be processed; contact support with the campaign ID |
+
+<Warning>
+  A campaign in `processing` status cannot be cancelled. Verify your contact list, message body, and schedule before submitting a campaign request.
+</Warning>
+
+---
+
+## List Campaigns
+
+Retrieve a paginated list of all campaigns on your account:
+
+```
+GET https://api.zexa.ao/v1/campaigns?page=1&per_page=20
+```
+
+```bash
+curl "https://api.zexa.ao/v1/campaigns?page=1&per_page=20" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Example response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "cmp_xyz789",
+      "name": "Weekend Sale",
+      "status": "sent",
+      "channel": "sms",
+      "total_recipients": 850,
+      "created_at": "2026-06-24T10:00:00Z"
+    }
+  ],
+  "meta": {
+    "total": 14,
+    "page": 1,
+    "per_page": 20
+  }
+}
+```

@@ -1,0 +1,105 @@
+{
+  "projectType": "saas",
+  "projectName": "Zexa",
+  "projectDescription": "Zexa is an omnichannel business messaging platform that lets organisations send and manage messages across SMS, WhatsApp, Telegram, Slack, and Email from a single dashboard.",
+  "theme": "luma",
+  "primaryColor": "#2192fa",
+  "lightColor": "#0565d5",
+  "darkColor": "#4aacfa",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "account-setup"
+            ]
+          },
+          {
+            "group": "Channels",
+            "pages": [
+              "channels/sms",
+              "channels/whatsapp",
+              "channels/telegram",
+              "channels/email",
+              "channels/slack"
+            ]
+          },
+          {
+            "group": "Campaigns & Messaging",
+            "pages": [
+              "messaging/campaigns",
+              "messaging/contacts",
+              "messaging/sender-ids",
+              "messaging/templates"
+            ]
+          },
+          {
+            "group": "Account & Billing",
+            "pages": [
+              "account/credits",
+              "account/security",
+              "account/team"
+            ]
+          },
+          {
+            "group": "Help",
+            "pages": [
+              "help/faq",
+              "help/troubleshooting",
+              "help/compliance"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/authentication"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/messages",
+              "api/campaigns",
+              "api/contacts",
+              "api/webhooks"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Omnichannel messaging across SMS, WhatsApp, Telegram, Email, and Slack",
+    "Campaign creation and management with audience targeting",
+    "Contact list management and segmentation",
+    "Custom Sender ID registration and management",
+    "Message delivery tracking and analytics",
+    "Credit-based billing with usage reporting",
+    "Role-based access control (RBAC) for team accounts",
+    "REST API for programmatic message sending",
+    "Webhook support for delivery status callbacks",
+    "Two-factor authentication (2FA) for account security"
+  ],
+  "publicApiSurface": [
+    "POST /messages — send a single message on any channel",
+    "POST /campaigns — create and launch a broadcast campaign",
+    "GET /campaigns/{id} — retrieve campaign status and stats",
+    "POST /contacts — add or import contacts",
+    "GET /contacts — list and search contacts",
+    "DELETE /contacts/{id} — remove a contact",
+    "POST /webhooks — register a delivery-status webhook",
+    "GET /sender-ids — list registered Sender IDs",
+    "GET /credits — check current credit balance"
+  ]
+}

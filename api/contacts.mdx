@@ -1,0 +1,160 @@
+---
+title: "Manage Contacts via the Zexa API"
+sidebarTitle: "Contacts"
+description: "POST /contacts to add recipients, GET /contacts to list them, DELETE /contacts/{id} to remove. Manage contact lists programmatically."
+---
+
+The Contacts API lets you build and maintain your recipient database programmatically. Add contacts individually, organise them into contact lists for use with the Campaigns API, query and filter your contact database, and remove contacts when they are no longer needed. All phone numbers must be in E.164 format to ensure reliable delivery across all channels.
+
+## Add a Contact
+
+```
+POST https://api.zexa.ao/v1/contacts
+```
+
+### Request Parameters
+
+<ParamField body="name" type="string" required>
+  The contact's full name (e.g. `Maria Santos`).
+</ParamField>
+
+<ParamField body="phone" type="string" required>
+  The contact's phone number in E.164 format. Must include the `+` prefix followed by the country code and subscriber number (e.g. `+244912345678` for an Angolan number).
+</ParamField>
+
+<ParamField body="email" type="string">
+  The contact's email address. Required if you plan to target this contact via the `email` channel.
+</ParamField>
+
+<ParamField body="lists" type="array">
+  An array of contact list IDs to assign this contact to upon creation (e.g. `["lst_abc123", "lst_def456"]`). You can also add contacts to lists later via the dashboard.
+</ParamField>
+
+### Request Example
+
+<CodeGroup>
+
+```bash curl
+curl -X POST https://api.zexa.ao/v1/contacts \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Maria Santos",
+    "phone": "+244912345678",
+    "email": "maria@example.com",
+    "lists": ["lst_abc123"]
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.zexa.ao/v1/contacts",
+    headers={
+        "Authorization": "Bearer YOUR_API_KEY",
+        "Content-Type": "application/json",
+    },
+    json={
+        "name": "Maria Santos",
+        "phone": "+244912345678",
+        "email": "maria@example.com",
+        "lists": ["lst_abc123"],
+    },
+)
+
+print(response.json())
+```
+
+</CodeGroup>
+
+**Example response (`201 Created`):**
+
+```json
+{
+  "id": "cnt_def456",
+  "name": "Maria Santos",
+  "phone": "+244912345678",
+  "email": "maria@example.com",
+  "lists": ["lst_abc123"],
+  "created_at": "2026-06-24T10:00:00Z"
+}
+```
+
+<Tip>
+  Phone numbers must be in E.164 format. Use the `+` prefix followed by the country code and local number — for example, `+244` for Angola, `+351` for Portugal, and `+1` for the United States. Submissions in local formats (e.g. `0912345678`) will be rejected with a `422` error.
+</Tip>
+
+---
+
+## List Contacts
+
+Retrieve a paginated list of contacts on your account. Optionally filter by contact list.
+
+```
+GET https://api.zexa.ao/v1/contacts
+```
+
+### Query Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `list_id` | string | Filter contacts by a specific contact list ID |
+| `page` | integer | Page number (default: `1`) |
+| `per_page` | integer | Results per page (default: `50`, max: `100`) |
+
+### Request Example
+
+```bash
+curl "https://api.zexa.ao/v1/contacts?list_id=lst_abc123&page=1&per_page=25" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Example response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "cnt_def456",
+      "name": "Maria Santos",
+      "phone": "+244912345678",
+      "email": "maria@example.com",
+      "created_at": "2026-06-24T10:00:00Z"
+    },
+    {
+      "id": "cnt_ghi789",
+      "name": "João Ferreira",
+      "phone": "+244923456789",
+      "email": "joao@example.com",
+      "created_at": "2026-06-23T14:30:00Z"
+    }
+  ],
+  "meta": {
+    "total": 128,
+    "page": 1,
+    "per_page": 25
+  }
+}
+```
+
+---
+
+## Delete a Contact
+
+Permanently remove a contact from your account by their ID:
+
+```
+DELETE https://api.zexa.ao/v1/contacts/{id}
+```
+
+```bash
+curl -X DELETE https://api.zexa.ao/v1/contacts/cnt_def456 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+A successful deletion returns `204 No Content` with an empty response body.
+
+<Note>
+  Deleting a contact removes them from **all** contact lists they belong to and permanently excludes them from future campaigns. This action cannot be undone. If you simply want to stop targeting a contact in a specific campaign, remove them from the relevant contact list instead.
+</Note>
