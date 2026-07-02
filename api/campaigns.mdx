@@ -1,14 +1,14 @@
 ---
-title: "Create and Manage Campaigns via the Zexa API"
+title: "Create and Manage Broadcast Campaigns — Zexa API"
 sidebarTitle: "Campaigns"
-description: "POST /campaigns to create a broadcast campaign, GET /campaigns/{id} to track status. Supports all channels, contact lists, and scheduling."
+description: "POST /campaigns to create and launch a broadcast, GET /campaigns/{id} to track its status and delivery stats across any Zexa channel."
 ---
 
 The Campaigns API lets you broadcast a message to an entire contact list in a single API call. Campaigns are ideal for promotional announcements, service notifications, and event reminders sent to hundreds or thousands of recipients simultaneously. You can send a campaign immediately or schedule it for a future date and time, and track its delivery progress through the campaign status endpoint.
 
 ## Create a Campaign
 
-```
+```text
 POST https://api.zexa.ao/v1/campaigns
 ```
 
@@ -27,7 +27,7 @@ POST https://api.zexa.ao/v1/campaigns
 </ParamField>
 
 <ParamField body="sender_id" type="string" required>
-  Your registered Sender ID (for SMS, WhatsApp, Telegram) or verified email address (for email) to use as the message origin.
+  Your registered Sender ID (for SMS, WhatsApp, Telegram) or verified email address (for email) to use as the message origin. Use `GET /sender-ids` to list your registered Sender IDs.
 </ParamField>
 
 <ParamField body="body" type="string">
@@ -96,6 +96,32 @@ print(response.json())
 
 </CodeGroup>
 
+### Response Fields
+
+<ResponseField name="id" type="string">
+  The unique campaign identifier, prefixed with `cmp_`.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  The initial campaign status after creation. See [Campaign Statuses](#campaign-statuses).
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  The campaign name as provided in the request.
+</ResponseField>
+
+<ResponseField name="channel" type="string">
+  The messaging channel used for this campaign.
+</ResponseField>
+
+<ResponseField name="total_recipients" type="integer">
+  The total number of contacts targeted by this campaign.
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO 8601 UTC timestamp of when the campaign was created.
+</ResponseField>
+
 **Example response (`201 Created`):**
 
 ```json
@@ -109,15 +135,46 @@ print(response.json())
 }
 ```
 
+### Error Scenarios
+
+| Status | Error | Description |
+|---|---|---|
+| `400` | `invalid_request` | Missing required fields or malformed JSON body |
+| `401` | `unauthorized` | API key is missing or invalid |
+| `404` | `not_found` | The specified `contact_list_id` does not exist |
+| `422` | `validation_error` | `sender_id` is not registered, or `body` and `template` are both absent |
+| `422` | `insufficient_credits` | Not enough credits to dispatch the campaign |
+| `429` | `rate_limit_exceeded` | Too many requests — retry after the time indicated in `Retry-After` |
+
 ---
 
 ## Get Campaign Status
 
 Retrieve the current status and delivery statistics for a specific campaign:
 
-```
+```text
 GET https://api.zexa.ao/v1/campaigns/{id}
 ```
+
+<CodeGroup>
+
+```bash curl
+curl https://api.zexa.ao/v1/campaigns/cmp_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    "https://api.zexa.ao/v1/campaigns/cmp_xyz789",
+    headers={"Authorization": "Bearer YOUR_API_KEY"},
+)
+
+print(response.json())
+```
+
+</CodeGroup>
 
 ### Response Fields
 
@@ -157,19 +214,24 @@ GET https://api.zexa.ao/v1/campaigns/{id}
   ISO 8601 UTC timestamp of when sending began. Null if the campaign has not started yet.
 </ResponseField>
 
+<ResponseField name="completed_at" type="string">
+  ISO 8601 UTC timestamp of when all messages reached a final delivery status. Null if the campaign has not yet completed.
+</ResponseField>
+
 **Example response:**
 
 ```json
 {
   "id": "cmp_xyz789",
   "name": "Weekend Sale",
-  "status": "sent",
+  "status": "completed",
   "channel": "sms",
   "total_recipients": 850,
   "delivered": 812,
   "failed": 38,
   "created_at": "2026-06-24T10:00:00Z",
-  "sent_at": "2026-06-24T10:00:12Z"
+  "sent_at": "2026-06-24T10:00:12Z",
+  "completed_at": "2026-06-24T10:05:47Z"
 }
 ```
 
@@ -180,7 +242,8 @@ GET https://api.zexa.ao/v1/campaigns/{id}
 | `draft` | Campaign has been created but sending has not started |
 | `scheduled` | Campaign is queued and will begin sending at the specified `scheduled_at` time |
 | `processing` | Messages are actively being dispatched to recipients |
-| `sent` | All messages have been dispatched; delivery confirmations may still be arriving |
+| `sent` | All messages have been dispatched to carriers; delivery confirmations may still be arriving |
+| `completed` | All messages have reached a final delivery status — the campaign is fully resolved |
 | `failed` | The campaign could not be processed; contact support with the campaign ID |
 
 <Warning>
@@ -193,14 +256,38 @@ GET https://api.zexa.ao/v1/campaigns/{id}
 
 Retrieve a paginated list of all campaigns on your account:
 
-```
-GET https://api.zexa.ao/v1/campaigns?page=1&per_page=20
+```text
+GET https://api.zexa.ao/v1/campaigns
 ```
 
-```bash
+<ParamField query="page" type="integer">
+  Page number (default: `1`).
+</ParamField>
+
+<ParamField query="per_page" type="integer">
+  Results per page (default: `50`, max: `100`).
+</ParamField>
+
+<CodeGroup>
+
+```bash curl
 curl "https://api.zexa.ao/v1/campaigns?page=1&per_page=20" \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
+
+```python Python
+import requests
+
+response = requests.get(
+    "https://api.zexa.ao/v1/campaigns",
+    params={"page": 1, "per_page": 20},
+    headers={"Authorization": "Bearer YOUR_API_KEY"},
+)
+
+print(response.json())
+```
+
+</CodeGroup>
 
 **Example response:**
 
@@ -210,7 +297,7 @@ curl "https://api.zexa.ao/v1/campaigns?page=1&per_page=20" \
     {
       "id": "cmp_xyz789",
       "name": "Weekend Sale",
-      "status": "sent",
+      "status": "completed",
       "channel": "sms",
       "total_recipients": 850,
       "created_at": "2026-06-24T10:00:00Z"

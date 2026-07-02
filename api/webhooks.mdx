@@ -1,7 +1,7 @@
 ---
-title: "Receive Delivery Events with Zexa Webhooks"
+title: "Receive Real-Time Delivery Events — Zexa Webhooks API"
 sidebarTitle: "Webhooks"
-description: "Register a webhook URL to receive real-time delivery status callbacks when messages are delivered, failed, or when recipients opt out."
+description: "Register a webhook endpoint via POST /webhooks to receive real-time delivery callbacks when messages are delivered, fail, or recipients opt out."
 ---
 
 Webhooks let Zexa push delivery events to your server in real time instead of requiring you to poll the API for status updates. When a message is delivered, fails, or a recipient opts out, Zexa sends an HTTP `POST` request to your registered endpoint with a JSON payload describing the event. This makes it easy to keep your own database in sync with message delivery state and react to opt-outs immediately.
@@ -40,11 +40,23 @@ Webhooks let Zexa push delivery events to your server in real time instead of re
 
 You can also register webhooks programmatically:
 
-```
+```text
 POST https://api.zexa.ao/v1/webhooks
 ```
 
-```bash
+#### Request Parameters
+
+<ParamField body="url" type="string" required>
+  The HTTPS URL of your endpoint that will receive webhook events. Must use HTTPS — plain HTTP is not accepted.
+</ParamField>
+
+<ParamField body="events" type="array" required>
+  An array of event names to subscribe to. Subscribe to one or more of: `message.delivered`, `message.failed`, `message.undeliverable`, `message.optout`, `campaign.sent`, `campaign.completed`. Pass `["*"]` to subscribe to all events.
+</ParamField>
+
+<CodeGroup>
+
+```bash curl
 curl -X POST https://api.zexa.ao/v1/webhooks \
   -H "Authorization: Bearer YOUR_API_KEY" \
   -H "Content-Type: application/json" \
@@ -53,6 +65,44 @@ curl -X POST https://api.zexa.ao/v1/webhooks \
     "events": ["message.delivered", "message.failed", "message.optout"]
   }'
 ```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.zexa.ao/v1/webhooks",
+    headers={
+        "Authorization": "Bearer YOUR_API_KEY",
+        "Content-Type": "application/json",
+    },
+    json={
+        "url": "https://yourapp.com/webhooks/zexa",
+        "events": ["message.delivered", "message.failed", "message.optout"],
+    },
+)
+
+print(response.json())
+```
+
+</CodeGroup>
+
+#### Response Fields
+
+<ResponseField name="id" type="string">
+  The unique webhook identifier, prefixed with `wh_` (e.g. `wh_ghi789`).
+</ResponseField>
+
+<ResponseField name="url" type="string">
+  The registered endpoint URL.
+</ResponseField>
+
+<ResponseField name="events" type="array">
+  The list of event names this webhook is subscribed to.
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO 8601 UTC timestamp of when the webhook was registered.
+</ResponseField>
 
 **Example response (`201 Created`):**
 
@@ -64,6 +114,16 @@ curl -X POST https://api.zexa.ao/v1/webhooks \
   "created_at": "2026-06-24T10:00:00Z"
 }
 ```
+
+#### Error Scenarios
+
+| Status | Error | Description |
+|---|---|---|
+| `400` | `invalid_request` | Missing required fields or malformed JSON body |
+| `401` | `unauthorized` | API key is missing or invalid |
+| `422` | `validation_error` | `url` is not a valid HTTPS URL, or `events` contains an unrecognised event name |
+
+---
 
 ## Webhook Payload
 
@@ -89,6 +149,8 @@ When a subscribed event occurs, Zexa sends a `POST` request to your endpoint wit
 | `timestamp` | ISO 8601 UTC datetime of when the event occurred |
 | `data` | Event-specific payload containing resource IDs, status, and timestamps |
 
+---
+
 ## Responding to Webhooks
 
 Your endpoint must return a `2xx` HTTP status code within **10 seconds** of receiving the request. If your endpoint does not respond in time, or returns a non-`2xx` status, Zexa treats the delivery as failed and retries automatically up to **3 times** using exponential backoff (approximately 1 minute, 5 minutes, then 30 minutes between attempts).
@@ -97,11 +159,15 @@ Your endpoint must return a `2xx` HTTP status code within **10 seconds** of rece
   Acknowledge the webhook immediately by returning `200 OK` as soon as you receive the request, then process the event asynchronously (e.g. via a background job or message queue). This prevents timeout failures caused by slow processing logic inside the request handler.
 </Tip>
 
+---
+
 ## Verify Webhook Authenticity
 
 Zexa signs every webhook request with an HMAC-SHA256 signature computed from the raw request body and your webhook secret. The signature is included in the `X-Zexa-Signature` request header. Always verify this signature before processing the payload to ensure the request genuinely originated from Zexa.
 
 You can find your webhook secret in **Settings → Webhooks** next to the registered endpoint.
+
+<CodeGroup>
 
 ```python Python
 import hashlib
@@ -145,6 +211,36 @@ def handle_webhook():
     # Queue the event for async processing here
     return "", 200
 ```
+
+```javascript Node.js
+const crypto = require("crypto");
+const express = require("express");
+
+const app = express();
+const WEBHOOK_SECRET = "your_webhook_secret_here";
+
+app.post(
+  "/webhooks/zexa",
+  express.raw({ type: "application/json" }),
+  (req, res) => {
+    const signature = req.headers["x-zexa-signature"] || "";
+    const expected = crypto
+      .createHmac("sha256", WEBHOOK_SECRET)
+      .update(req.body)
+      .digest("hex");
+
+    if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature))) {
+      return res.status(403).send("Invalid signature");
+    }
+
+    const event = JSON.parse(req.body);
+    // Queue the event for async processing here
+    res.sendStatus(200);
+  }
+);
+```
+
+</CodeGroup>
 
 <Warning>
   Always verify the `X-Zexa-Signature` header before processing any webhook payload. Skipping signature verification makes your endpoint vulnerable to spoofed events that could trigger unintended actions in your application.

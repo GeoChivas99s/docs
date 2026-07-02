@@ -1,7 +1,7 @@
 ---
-title: "Authenticate Requests to the Zexa API"
+title: "API Key Authentication for the Zexa REST API Requests"
 sidebarTitle: "Authentication"
-description: "Generate an API key in the Zexa dashboard and pass it as a Bearer token in every request to authenticate with the Zexa REST API."
+description: "Generate an API key in the Zexa dashboard and pass it as a Bearer token header to authenticate every request made to the Zexa REST API."
 ---
 
 Every request to the Zexa REST API must be authenticated. Zexa uses API keys passed as Bearer tokens in the `Authorization` header. There are no sessions or cookies — each request is independently authenticated, making it safe and straightforward to use the API from any server-side environment.
@@ -32,7 +32,7 @@ Create a dedicated API key for each application or environment that needs access
 
 Include your API key in the `Authorization` header of every request using the `Bearer` scheme:
 
-```
+```text
 Authorization: Bearer YOUR_API_KEY
 ```
 
@@ -56,7 +56,15 @@ print(response.json())
 
 </CodeGroup>
 
-A successful response returns your current credit balance:
+## Check Your Credit Balance
+
+Use `GET /credits` to verify that your API key is valid and to retrieve your current credit balance:
+
+```text
+GET https://api.zexa.ao/v1/credits
+```
+
+A successful response returns your current balance:
 
 ```json
 {
@@ -64,6 +72,16 @@ A successful response returns your current credit balance:
   "currency": "USD"
 }
 ```
+
+<ResponseField name="credits" type="integer">
+  The number of message credits remaining on your account.
+</ResponseField>
+
+<ResponseField name="currency" type="string">
+  The currency in which credits are denominated (e.g. `USD`).
+</ResponseField>
+
+For a full breakdown of your credit usage and purchase history, visit the [Credits](/account/credits) page in your dashboard.
 
 ## Key Security Best Practices
 

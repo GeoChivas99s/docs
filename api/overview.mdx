@@ -1,7 +1,7 @@
 ---
-title: "Zexa REST API Overview and Getting Started"
+title: "Zexa REST API — Overview, Base URL, and Quick Reference"
 sidebarTitle: "Overview"
-description: "Introduction to the Zexa REST API. Learn the base URL, request/response format, rate limits, error codes, and how to make your first request."
+description: "Base URL, request format, authentication, rate limits, error codes, pagination, and every public endpoint available in the Zexa REST API."
 ---
 
 The Zexa REST API gives you programmatic access to every feature available in the Zexa dashboard — send messages across SMS, WhatsApp, Telegram, email, and Slack; manage contacts and contact lists; launch broadcast campaigns; and track delivery status in real time. Every request follows a consistent JSON-based format, making it straightforward to integrate Zexa into any backend stack or automation workflow.
@@ -10,7 +10,7 @@ The Zexa REST API gives you programmatic access to every feature available in th
 
 All API requests target the following base URL:
 
-```
+```text
 https://api.zexa.ao/v1
 ```
 
@@ -36,7 +36,7 @@ curl -X POST https://api.zexa.ao/v1/messages \
 
 Every request must include your API key as a Bearer token in the `Authorization` header:
 
-```
+```text
 Authorization: Bearer YOUR_API_KEY
 ```
 
@@ -78,6 +78,7 @@ The API uses standard HTTP status codes to indicate the outcome of each request.
 |---|---|
 | `200` | Success |
 | `201` | Resource created |
+| `204` | Success — no content (e.g. DELETE requests) |
 | `400` | Bad request — malformed syntax or missing required fields |
 | `401` | Unauthorized — API key is missing or invalid |
 | `404` | Resource not found |
@@ -98,7 +99,7 @@ Every paginated response wraps results in a `data` array alongside a `meta` obje
 
 ```json
 {
-  "data": [ /* array of resources */ ],
+  "data": [ ],
   "meta": {
     "total": 340,
     "page": 2,
@@ -108,6 +109,24 @@ Every paginated response wraps results in a `data` array alongside a `meta` obje
 ```
 
 Use `meta.total` together with `per_page` to calculate the number of pages and determine when you have retrieved all records.
+
+## Endpoint Reference
+
+The table below lists every public endpoint in the Zexa REST API and where it is documented.
+
+| Method | Endpoint | Description | Reference |
+|---|---|---|---|
+| `POST` | `/messages` | Send a single message on any channel | [Messages](/api/messages) |
+| `GET` | `/messages/{id}` | Retrieve a message and its delivery status | [Messages](/api/messages) |
+| `GET` | `/sender-ids` | List your registered Sender IDs | [Messages](/api/messages) |
+| `POST` | `/campaigns` | Create and launch a broadcast campaign | [Campaigns](/api/campaigns) |
+| `GET` | `/campaigns` | List all campaigns | [Campaigns](/api/campaigns) |
+| `GET` | `/campaigns/{id}` | Retrieve campaign status and delivery stats | [Campaigns](/api/campaigns) |
+| `POST` | `/contacts` | Add or import a contact | [Contacts](/api/contacts) |
+| `GET` | `/contacts` | List and search contacts | [Contacts](/api/contacts) |
+| `DELETE` | `/contacts/{id}` | Permanently remove a contact | [Contacts](/api/contacts) |
+| `POST` | `/webhooks` | Register a delivery-status webhook | [Webhooks](/api/webhooks) |
+| `GET` | `/credits` | Check your current credit balance | [Authentication](/api/authentication) |
 
 ---
 
@@ -123,7 +142,13 @@ Use `meta.total` together with `per_page` to calculate the number of pages and d
   <Card title="Campaigns" icon="megaphone" href="/api/campaigns">
     Broadcast messages to entire contact lists using the Campaigns API.
   </Card>
+  <Card title="Contacts" icon="address-book" href="/api/contacts">
+    Build and manage your recipient database programmatically.
+  </Card>
   <Card title="Webhooks" icon="webhook" href="/api/webhooks">
     Receive real-time delivery status events pushed directly to your server.
+  </Card>
+  <Card title="Sender IDs" icon="id-card" href="/messaging/sender-ids">
+    Register and manage the Sender IDs used to identify your messages.
   </Card>
 </CardGroup>

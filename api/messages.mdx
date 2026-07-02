@@ -1,18 +1,18 @@
 ---
-title: "Send Messages via the Zexa API"
+title: "Send Messages and List Sender IDs — Zexa Messages API"
 sidebarTitle: "Messages"
-description: "POST /messages — send a single message on any Zexa channel. Accepts channel, to, from, and body or template fields. Returns message ID and status."
+description: "Use POST /messages to send on any channel, GET /messages/{id} to check delivery status, and GET /sender-ids to list your registered Sender IDs."
 ---
 
 The Messages API lets you send a single message to one recipient on any channel supported by Zexa — SMS, WhatsApp, Telegram, email, or Slack. Each successful request returns a unique message ID and an initial delivery status. Use the message ID to poll for status updates, or set up a [webhook](/api/webhooks) to receive delivery events pushed to your server in real time.
 
-## Endpoint
+## Send a Message
 
-```
+```text
 POST https://api.zexa.ao/v1/messages
 ```
 
-## Request Parameters
+### Request Parameters
 
 <ParamField body="channel" type="string" required>
   The messaging channel to use. Must be one of: `sms`, `whatsapp`, `telegram`, `email`, `slack`.
@@ -23,7 +23,7 @@ POST https://api.zexa.ao/v1/messages
 </ParamField>
 
 <ParamField body="from" type="string" required>
-  Your registered Sender ID or verified email address. Sender IDs are configured in your Zexa dashboard under **Settings → Senders**.
+  Your registered Sender ID or verified email address. Sender IDs are configured in your Zexa dashboard under **Settings → Senders**. Use `GET /sender-ids` to retrieve your registered Sender IDs programmatically.
 </ParamField>
 
 <ParamField body="body" type="string">
@@ -58,7 +58,7 @@ POST https://api.zexa.ao/v1/messages
   An ISO 8601 UTC datetime string specifying when to send the message (e.g. `2026-07-01T09:00:00Z`). Omit this field to send the message immediately.
 </ParamField>
 
-## Request Examples
+### Request Examples
 
 <CodeGroup>
 
@@ -126,7 +126,7 @@ print(response.json())
 
 </CodeGroup>
 
-## Response
+### Response Fields
 
 <ResponseField name="id" type="string">
   The unique message identifier, prefixed with `msg_` (e.g. `msg_a1b2c3d4`). Use this ID to retrieve the message status later.
@@ -148,7 +148,7 @@ print(response.json())
   ISO 8601 UTC timestamp of when the message was created.
 </ResponseField>
 
-**Example response:**
+**Example response (`201 Created`):**
 
 ```json
 {
@@ -159,6 +159,16 @@ print(response.json())
   "created_at": "2026-06-24T10:00:00Z"
 }
 ```
+
+### Error Scenarios
+
+| Status | Error | Description |
+|---|---|---|
+| `400` | `invalid_request` | Missing required fields or malformed JSON body |
+| `401` | `unauthorized` | API key is missing or invalid |
+| `422` | `validation_error` | `to` is not in E.164 format, or `from` is not a registered Sender ID |
+| `422` | `insufficient_credits` | Account does not have enough credits to send the message |
+| `429` | `rate_limit_exceeded` | Too many requests — retry after the time indicated in `Retry-After` |
 
 ## Delivery Statuses
 
@@ -172,12 +182,33 @@ print(response.json())
 
 ## Get Message Status
 
-Retrieve the current status of a message by its ID:
+Retrieve the current status of a message by its ID. For production workloads, prefer [webhooks](/api/webhooks) over polling to reduce latency and API usage.
 
-```bash
+```text
+GET https://api.zexa.ao/v1/messages/{id}
+```
+
+<CodeGroup>
+
+```bash curl
 curl https://api.zexa.ao/v1/messages/msg_a1b2c3d4 \
   -H "Authorization: Bearer YOUR_API_KEY"
 ```
+
+```python Python
+import requests
+
+response = requests.get(
+    "https://api.zexa.ao/v1/messages/msg_a1b2c3d4",
+    headers={"Authorization": "Bearer YOUR_API_KEY"},
+)
+
+print(response.json())
+```
+
+</CodeGroup>
+
+**Example response:**
 
 ```json
 {
@@ -193,3 +224,105 @@ curl https://api.zexa.ao/v1/messages/msg_a1b2c3d4 \
 <Note>
   For production applications, use [webhooks](/api/webhooks) to receive delivery status updates in real time rather than polling this endpoint. Polling introduces latency and counts against your rate limit.
 </Note>
+
+---
+
+## List Sender IDs
+
+Retrieve all Sender IDs registered on your account. The `from` field in a send request must match one of these values for SMS, WhatsApp, and Telegram messages.
+
+```text
+GET https://api.zexa.ao/v1/sender-ids
+```
+
+<CodeGroup>
+
+```bash curl
+curl https://api.zexa.ao/v1/sender-ids \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    "https://api.zexa.ao/v1/sender-ids",
+    headers={"Authorization": "Bearer YOUR_API_KEY"},
+)
+
+print(response.json())
+```
+
+</CodeGroup>
+
+### Response Fields
+
+<ResponseField name="data" type="array">
+  An array of Sender ID objects registered to your account.
+
+  <Expandable title="Sender ID object fields">
+    <ResponseField name="id" type="string">
+      The unique identifier for this Sender ID record (e.g. `sid_abc123`).
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      The Sender ID string used in the `from` field when sending messages (e.g. `MYBRAND`).
+    </ResponseField>
+    <ResponseField name="channel" type="string">
+      The channel this Sender ID is approved for: `sms`, `whatsapp`, or `telegram`.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      Approval status of the Sender ID: `active`, `pending`, or `rejected`.
+    </ResponseField>
+    <ResponseField name="created_at" type="string">
+      ISO 8601 UTC timestamp of when the Sender ID was registered.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="meta" type="object">
+  Pagination metadata.
+
+  <Expandable title="meta fields">
+    <ResponseField name="total" type="integer">
+      Total number of Sender IDs registered on the account.
+    </ResponseField>
+    <ResponseField name="page" type="integer">
+      Current page number.
+    </ResponseField>
+    <ResponseField name="per_page" type="integer">
+      Number of results per page.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+**Example response:**
+
+```json
+{
+  "data": [
+    {
+      "id": "sid_abc123",
+      "name": "MYBRAND",
+      "channel": "sms",
+      "status": "active",
+      "created_at": "2026-01-15T08:00:00Z"
+    },
+    {
+      "id": "sid_def456",
+      "name": "+244900000001",
+      "channel": "whatsapp",
+      "status": "active",
+      "created_at": "2026-02-10T12:30:00Z"
+    }
+  ],
+  "meta": {
+    "total": 2,
+    "page": 1,
+    "per_page": 50
+  }
+}
+```
+
+<Tip>
+  To register a new Sender ID or manage existing ones in the dashboard, visit [Sender IDs](/messaging/sender-ids). Sender ID registration may require carrier approval and can take up to 72 hours depending on the channel and country.
+</Tip>
