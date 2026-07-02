@@ -98,5 +98,9 @@
   },
   "footer": {
     "socials": {}
+  },
+  "logo": {
+    "light": "/images/zexa-logo.png",
+    "dark": "/images/zexa-logo.png"
   }
 }
